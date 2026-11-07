@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { getApiKey, setApiKey, removeApiKey } from '../utils/aiClassifier'
 import type { ExportFormat, ExportScope } from '../types'
 
 export default function Settings() {
@@ -8,6 +9,23 @@ export default function Settings() {
   const navigate = useNavigate()
   const [exporting, setExporting] = useState(false)
   const [exportMsg, setExportMsg] = useState('')
+  const [aiKey, setAiKey] = useState('')
+  const [aiKeySaved, setAiKeySaved] = useState(false)
+
+  useEffect(() => {
+    const saved = getApiKey()
+    if (saved) setAiKey(saved)
+  }, [])
+
+  const handleSaveAiKey = () => {
+    if (aiKey.trim()) {
+      setApiKey(aiKey.trim())
+    } else {
+      removeApiKey()
+    }
+    setAiKeySaved(true)
+    setTimeout(() => setAiKeySaved(false), 2000)
+  }
 
   const handleExport = async (format: ExportFormat, scope: ExportScope) => {
     try {
@@ -20,9 +38,9 @@ export default function Settings() {
         const { data: stones } = await supabase.from('stones').select('*').eq('user_id', user?.id)
         exportData = [...exportData, ...(stones ?? [])]
       }
-      if (scope === 'all' || scope === 'collections') {
-        const { data: collections } = await supabase.from('collections').select('*').eq('user_id', user?.id)
-        exportData = [...exportData, ...(collections ?? [])]
+      if (scope === 'all') {
+        const { data: books } = await supabase.from('books').select('*').eq('user_id', user?.id)
+        exportData = [...exportData, ...(books ?? [])]
       }
 
       let content = ''
@@ -102,7 +120,7 @@ export default function Settings() {
       <div className="card">
         <h2 className="font-medium mb-3">导出数据</h2>
         <p className="text-sm mb-3" style={{ color: 'var(--color-text-secondary)' }}>
-          导出你所有的石头和收藏数据。数据包含完整的时间记录。
+          导出你所有的石头和书籍数据。数据包含完整的时间记录。
         </p>
         <div className="flex flex-wrap gap-2 mb-2">
           <button onClick={() => handleExport('json', 'all')} className="btn btn-secondary btn-sm" disabled={exporting}>
@@ -122,11 +140,56 @@ export default function Settings() {
         )}
       </div>
 
+      {/* AI 分析设置 */}
+      <div className="card">
+        <h2 className="font-medium mb-3">AI 分析设置</h2>
+        <p className="text-sm mb-3" style={{ color: 'var(--color-text-secondary)' }}>
+          配置 Claude API Key 以启用河床页面的 AI 智能分析（自动归类、相似石头检测）。
+          <br />
+          <a
+            href="https://console.anthropic.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+            style={{ color: 'var(--color-accent)' }}
+          >
+            获取 API Key →
+          </a>
+        </p>
+        <input
+          type="password"
+          value={aiKey}
+          onChange={(e) => setAiKey(e.target.value)}
+          placeholder="sk-ant-api03-..."
+        />
+        <div className="flex items-center gap-2 mt-3">
+          <button onClick={handleSaveAiKey} className="btn btn-primary btn-sm">
+            保存
+          </button>
+          {aiKeySaved && (
+            <span className="text-xs" style={{ color: 'var(--color-text-secondary)' }}>
+              已保存 ✓
+            </span>
+          )}
+          {aiKey && (
+            <button
+              onClick={() => { setAiKey(''); removeApiKey(); setAiKeySaved(true); setTimeout(() => setAiKeySaved(false), 2000) }}
+              className="btn btn-secondary btn-sm"
+            >
+              清除
+            </button>
+          )}
+        </div>
+        <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
+          密钥仅保存在本地浏览器中，不会上传到服务器。不配置也能正常使用其他功能。
+        </p>
+      </div>
+
       {/* 关于 */}
       <div className="card">
         <h2 className="font-medium mb-3">关于</h2>
         <p className="text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
-          搬石上山 v1.0
+          搬石上山 v1.1
           <br />
           帮助自己觉察情绪、困惑、欲望和恐惧。
           <br />

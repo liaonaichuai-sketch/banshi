@@ -6,8 +6,8 @@ import NewStone from './pages/NewStone'
 import Stones from './pages/Stones'
 import StoneDetailPage from './pages/StoneDetailPage'
 import Riverbed from './pages/Riverbed'
-import Collections from './pages/Collections'
-import CollectionDetail from './pages/CollectionDetail'
+import Books from './pages/Books'
+import BookDetail from './pages/BookDetail'
 import Auth from './pages/Auth'
 import Settings from './pages/Settings'
 
@@ -47,8 +47,8 @@ export default function App() {
           <Route path="/stones" element={<Stones />} />
           <Route path="/stones/:id" element={<StoneDetailPage />} />
           <Route path="/riverbed" element={<Riverbed />} />
-          <Route path="/collections" element={<Collections />} />
-          <Route path="/collections/:id" element={<CollectionDetail />} />
+          <Route path="/books" element={<Books />} />
+          <Route path="/books/:id" element={<BookDetail />} />
           <Route path="/settings" element={<Settings />} />
         </Route>
 

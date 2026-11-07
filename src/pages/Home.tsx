@@ -86,10 +86,10 @@ export default function Home() {
         </div>
 
         <button
-          onClick={() => navigate('/collections')}
+          onClick={() => navigate('/books')}
           className="btn btn-secondary btn-block py-4"
         >
-          ⭐ 我的收藏
+          📚 写书
         </button>
 
         <button

@@ -10,12 +10,17 @@ export default function Stones() {
 
   const [coreStoneList, setCoreStoneList] = useState<{ name: string; count: number }[]>([])
   const [tagList, setTagList] = useState<string[]>([])
-  const [filters, setFilters] = useState<StoneFilters>({
-    search: '',
-    timeRange: 'all',
-    coreStones: [],
-    tags: [],
-    sort: 'newest',
+  const [filters, setFilters] = useState<StoneFilters>(() => {
+    // 从河床关键词云跳转过来时，预填搜索词
+    const keywordSearch = sessionStorage.getItem('stone_search') || ''
+    if (keywordSearch) sessionStorage.removeItem('stone_search')
+    return {
+      search: keywordSearch,
+      timeRange: 'all',
+      coreStones: [],
+      tags: [],
+      sort: 'newest',
+    }
   })
   const [showFilters, setShowFilters] = useState(false)
   const navigate = useNavigate()

@@ -18,14 +18,16 @@ export interface Stone {
   layer_4_fear: string
   layer_5_rationalization: string
   layer_6_core_stone: string
+  next_time_action: string
   tags: string[]
   mood_score: number | null
   source: 'full_flow' | 'quick_note_converted'
+  category: string | null
   created_at: string
   updated_at: string
 }
 
-export type StoneCreate = Omit<Stone, 'id' | 'user_id' | 'created_at' | 'updated_at'>
+export type StoneCreate = Omit<Stone, 'id' | 'user_id' | 'created_at' | 'updated_at' | 'category'> & { category?: string | null }
 export type StoneUpdate = Partial<StoneCreate>
 
 // 六步流程的草稿（存 localStorage）
@@ -49,31 +51,52 @@ export interface QuickNote {
   created_at: string
 }
 
-// ============ 收藏 ============
-export type CollectionType = 'article' | 'book' | 'video' | 'viewpoint'
-
-export interface Collection {
+// ============ 书籍 & 章节 ============
+export interface Book {
   id: string
   user_id: string
-  type: CollectionType
   title: string
-  url: string | null
-  summary: string
-  understanding: string
-  thinking: string
+  preface: string
   tags: string[]
   created_at: string
   updated_at: string
 }
 
-export type CollectionCreate = Omit<Collection, 'id' | 'user_id' | 'created_at' | 'updated_at'>
-export type CollectionUpdate = Partial<CollectionCreate>
+export type BookCreate = Omit<Book, 'id' | 'user_id' | 'created_at' | 'updated_at'>
+export type BookUpdate = Partial<BookCreate>
+
+export interface Chapter {
+  id: string
+  book_id: string
+  user_id: string
+  title: string
+  content: string
+  images: string[]
+  sort_order: number
+  tags: string[]
+  created_at: string
+  updated_at: string
+}
+
+export type ChapterCreate = Omit<Chapter, 'id' | 'user_id' | 'book_id' | 'created_at' | 'updated_at'>
+export type ChapterUpdate = Partial<ChapterCreate>
 
 // ============ 河床统计 ============
 export interface StoneRanking {
   core_stone: string
   count: number
   percentage: number
+}
+
+export interface CategoryRanking {
+  category: string
+  count: number
+  percentage: number
+}
+
+export interface KeywordItem {
+  word: string
+  count: number
 }
 
 export interface MonthlyTrend {
@@ -84,15 +107,43 @@ export interface MonthlyTrend {
 
 export interface RiverbedData {
   rankings: StoneRanking[]
+  categoryRankings: CategoryRanking[]
+  keywords: KeywordItem[]
   monthlyTrends: MonthlyTrend[]
   totalStones: number
   periodStart: string
   periodEnd: string
 }
 
+// ============ 石头分类 ============
+export interface StoneCategory {
+  id: string
+  user_id: string
+  name: string
+  color: string
+  sort_order: number
+  created_at: string
+}
+
+export type StoneCategoryCreate = Omit<StoneCategory, 'id' | 'user_id' | 'created_at'>
+export type StoneCategoryUpdate = Partial<StoneCategoryCreate>
+
+// ============ AI 分类建议 ============
+export interface AIMergeSuggestion {
+  groupName: string
+  stoneNames: string[]
+  reason: string
+}
+
+export interface AICategorySuggestion {
+  categoryName: string
+  stoneNames: string[]
+  reason: string
+}
+
 // ============ 导出 ============
 export type ExportFormat = 'json' | 'csv' | 'markdown'
-export type ExportScope = 'all' | 'stones' | 'collections'
+export type ExportScope = 'all' | 'stones'
 
 // ============ 筛选 ============
 export interface StoneFilters {
@@ -150,18 +201,3 @@ export const STONE_STEPS = [
     placeholder: '例如：怕被看轻、想证明自己、害怕失去关系...',
   },
 ]
-
-// 收藏类型中文
-export const COLLECTION_TYPE_LABELS: Record<CollectionType, string> = {
-  article: '文章',
-  book: '书籍',
-  video: '视频',
-  viewpoint: '观点',
-}
-
-export const COLLECTION_TYPE_ICONS: Record<CollectionType, string> = {
-  article: '📄',
-  book: '📖',
-  video: '🎬',
-  viewpoint: '💡',
-}

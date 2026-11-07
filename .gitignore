@@ -24,3 +24,9 @@ dist-ssr
 *.sw?
 
 .vercel
+
+# 本地数据备份（含用户隐私数据，不要提交到 git）
+backups
+
+# Supabase 本地 CLI 临时状态（含项目引用，不要提交）
+supabase/.temp/

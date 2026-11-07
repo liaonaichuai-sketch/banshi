@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
-import type { Stone, StoneCreate, StoneUpdate, StoneFilters, StoneRanking, MonthlyTrend, RiverbedData } from '../types'
+import type { Stone, StoneCreate, StoneUpdate, StoneFilters, StoneRanking, MonthlyTrend, CategoryRanking, KeywordItem, RiverbedData } from '../types'
+import { extractKeywords } from '../utils/keywords'
 
 export function useStones(userId: string | undefined) {
   const [stones, setStones] = useState<Stone[]>([])
@@ -123,9 +124,11 @@ export function useStones(userId: string | undefined) {
   const getRiverbedData = async (
     period: 'month' | 'quarter' | 'year' | 'all'
   ): Promise<RiverbedData> => {
-    if (!userId) return { rankings: [], monthlyTrends: [], totalStones: 0, periodStart: '', periodEnd: '' }
+    if (!userId) return { rankings: [], categoryRankings: [], keywords: [], monthlyTrends: [], totalStones: 0, periodStart: '', periodEnd: '' }
 
-    let query = supabase.from('stones').select('layer_6_core_stone, created_at, mood_score').eq('user_id', userId)
+    let query = supabase.from('stones')
+      .select('layer_6_core_stone, category, layer_1_fact, layer_2_reaction, layer_3_want, layer_4_fear, layer_5_rationalization, created_at, mood_score')
+      .eq('user_id', userId)
 
     const now = new Date()
     let startDate = new Date(0)
@@ -137,9 +140,14 @@ export function useStones(userId: string | undefined) {
     }
 
     const { data } = await query
-    const stones = (data ?? []) as { layer_6_core_stone: string; created_at: string; mood_score: number | null }[]
+    const stones = (data ?? []) as {
+      layer_6_core_stone: string; category: string | null
+      layer_1_fact: string; layer_2_reaction: string; layer_3_want: string
+      layer_4_fear: string; layer_5_rationalization: string
+      created_at: string; mood_score: number | null
+    }[]
 
-    // 排行榜
+    // 排行榜（按原名）
     const countMap: Record<string, number> = {}
     stones.forEach((s) => {
       countMap[s.layer_6_core_stone] = (countMap[s.layer_6_core_stone] || 0) + 1
@@ -147,6 +155,20 @@ export function useStones(userId: string | undefined) {
     const rankings: StoneRanking[] = Object.entries(countMap)
       .map(([core_stone, count]) => ({ core_stone, count, percentage: Math.round((count / stones.length) * 100) }))
       .sort((a, b) => b.count - a.count)
+
+    // 分类统计
+    const categoryMap: Record<string, number> = {}
+    const uncategorizedKey = '未分类'
+    stones.forEach((s) => {
+      const cat = s.category || uncategorizedKey
+      categoryMap[cat] = (categoryMap[cat] || 0) + 1
+    })
+    const categoryRankings: CategoryRanking[] = Object.entries(categoryMap)
+      .map(([category, count]) => ({ category, count, percentage: Math.round((count / stones.length) * 100) }))
+      .sort((a, b) => b.count - a.count)
+
+    // 关键词提取
+    const keywords: KeywordItem[] = extractKeywords(stones, 2)
 
     // 月度趋势
     const monthMap: Record<string, { count: number; moods: number[] }> = {}
@@ -166,6 +188,8 @@ export function useStones(userId: string | undefined) {
 
     return {
       rankings,
+      categoryRankings,
+      keywords,
       monthlyTrends,
       totalStones: stones.length,
       periodStart: period === 'all' ? '' : startDate.toISOString(),

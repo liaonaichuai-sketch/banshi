@@ -17,7 +17,7 @@ const EMPTY_DRAFT: StoneDraft = {
 
 export default function NewStone() {
   const { user } = useAuth()
-  const { createStone, getCoreStones } = useStones(user?.id)
+  const { createStone, updateStone, getCoreStones } = useStones(user?.id)
   const { convertToStone } = useQuickNotes(user?.id)
   const navigate = useNavigate()
 
@@ -28,6 +28,11 @@ export default function NewStone() {
 
   const [saving, setSaving] = useState(false)
   const [existingStones, setExistingStones] = useState<string[]>([])
+
+  // 完成后的弹窗
+  const [showNextTimeModal, setShowNextTimeModal] = useState(false)
+  const [nextTimeText, setNextTimeText] = useState('')
+  const [savedStoneId, setSavedStoneId] = useState<string | null>(null)
 
   const step = STONE_STEPS[draft.current_step]
 
@@ -71,6 +76,7 @@ export default function NewStone() {
         layer_4_fear: draft.layer_4_fear,
         layer_5_rationalization: draft.layer_5_rationalization,
         layer_6_core_stone: draft.layer_6_core_stone,
+        next_time_action: '',
         tags: [],
         mood_score: null,
         source: 'full_flow',
@@ -83,14 +89,25 @@ export default function NewStone() {
         sessionStorage.removeItem('convert_note_id')
       }
 
-      // 清除草稿
-      localStorage.removeItem('stone_draft')
-      navigate('/')
+      // 不直接跳转，先弹出"下次怎么做"弹窗
+      if (stone) {
+        setSavedStoneId(stone.id)
+        setShowNextTimeModal(true)
+      }
     } catch (e) {
       console.error('保存失败', e)
     } finally {
       setSaving(false)
     }
+  }
+
+  const handleNextTimeSave = async (skip: boolean) => {
+    if (!skip && nextTimeText.trim() && savedStoneId) {
+      await updateStone(savedStoneId, { next_time_action: nextTimeText.trim() })
+    }
+    // 清除草稿并返回首页
+    localStorage.removeItem('stone_draft')
+    navigate('/')
   }
 
   const progressPct = Math.round(((draft.current_step + 1) / 6) * 100)
@@ -202,6 +219,40 @@ export default function NewStone() {
           </button>
         )}
       </div>
+
+      {/* 完成弹窗：下次怎么做 */}
+      {showNextTimeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/40" onClick={() => handleNextTimeSave(true)} />
+          <div className="relative rounded-xl p-6 w-full max-w-md shadow-lg" style={{ background: 'var(--color-surface)' }}>
+            <div className="text-center mb-4">
+              <span className="text-4xl">🪨</span>
+            </div>
+            <h3 className="text-lg font-semibold mb-2 text-center">石头捞出来了</h3>
+            <p className="text-sm mb-4 text-center" style={{ color: 'var(--color-text-secondary)' }}>
+              下次再碰到这块石头，你会怎么做？
+            </p>
+            <textarea
+              value={nextTimeText}
+              onChange={(e) => setNextTimeText(e.target.value)}
+              placeholder="写下来，下次就能更快地搬开它..."
+              style={{ minHeight: 100 }}
+              autoFocus
+            />
+            <p className="text-xs mt-1 mb-4" style={{ color: 'var(--color-text-muted)' }}>
+              可以不填，直接跳过
+            </p>
+            <div className="flex gap-3">
+              <button onClick={() => handleNextTimeSave(true)} className="btn btn-secondary flex-1">
+                跳过
+              </button>
+              <button onClick={() => handleNextTimeSave(false)} className="btn btn-primary flex-1">
+                保存
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

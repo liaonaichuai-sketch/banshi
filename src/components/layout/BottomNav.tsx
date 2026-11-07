@@ -5,7 +5,7 @@ const NAV_ITEMS = [
   { path: '/new', label: '捞石头', icon: '⛏️' },
   { path: '/stones', label: '石头', icon: '🪨' },
   { path: '/riverbed', label: '河床', icon: '📊' },
-  { path: '/collections', label: '收藏', icon: '⭐' },
+  { path: '/books', label: '写书', icon: '📚' },
 ]
 
 export default function BottomNav() {
