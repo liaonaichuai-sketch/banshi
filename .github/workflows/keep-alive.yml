@@ -1,0 +1,48 @@
+name: Supabase Keep-Alive
+
+# 目的：Supabase 免费版项目连续 7 天没有任何数据库/API 活动会被自动暂停（paused），
+# 暂停后必须进 Dashboard 手动 Restore。这个任务每天发一次真实的 PostgREST 查询，
+# 让实例始终处于“活跃”状态，永远不会被暂停。
+#
+# 注意：GitHub 会在仓库连续 60 天没有任何提交时自动停用所有 scheduled workflow。
+# 如果超过两个月没动过这个仓库，记得来 Actions 页面点一次 “Enable workflow”，
+# 或者随便提交点什么。也可以随时点 Run workflow 手动跑一次。
+
+on:
+  schedule:
+    # 每天 UTC 03:00（北京时间 11:00）执行一次；7 天阈值 → 有 7 次冗余，足够稳
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping Supabase REST API
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query one row from stones (this counts as activity)
+        env:
+          # 若你在仓库 Settings → Secrets and variables → Actions 里配置了
+          # SUPABASE_URL / SUPABASE_ANON_KEY，会优先使用 Secret；
+          # 否则回退到下面的内置默认值（anon key 本来就会打包进前端，属于公开信息）。
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL || 'https://fcfekibnjzzarmdaidiy.supabase.co' }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZjZmVraWJuanp6YXJtZGFpZGl5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwOTY2MzksImV4cCI6MjA5NjY3MjYzOX0.uneWfhBt3vM6ewoaU7E5LXVmutO-Xe_5RHwsNULk_gM' }}
+        run: |
+          set -euo pipefail
+          echo "Pinging: $SUPABASE_URL"
+          code=$(curl -sS -o /tmp/keepalive.json -w "%{http_code}" \
+            --retry 3 --retry-delay 5 --max-time 30 \
+            "$SUPABASE_URL/rest/v1/stones?select=id&limit=1" \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY")
+          echo "HTTP status: $code"
+          echo "Response body: $(head -c 300 /tmp/keepalive.json)"
+          if [ "$code" -ge 200 ] && [ "$code" -lt 300 ]; then
+            echo "✅ Supabase keep-alive OK"
+          else
+            echo "❌ Keep-alive 失败，HTTP $code —— 实例可能已被暂停，请去 Dashboard 检查"
+            exit 1
+          fi
