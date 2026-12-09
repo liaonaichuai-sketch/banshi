@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useStones } from '../hooks/useStones'
@@ -23,21 +23,34 @@ export default function Stones() {
     }
   })
   const [showFilters, setShowFilters] = useState(false)
+  // 输入框里的搜索词 vs 已提交的搜索词：只有提交时才真正查询，避免每敲一个字都请求
+  const [appliedSearch, setAppliedSearch] = useState(filters.search)
   const navigate = useNavigate()
 
-  useEffect(() => {
-    if (!user?.id) return
-    fetchStones(filters, 0)
-    getCoreStones().then(setCoreStoneList)
-    getAllTags().then(setTagList)
-  }, [user?.id])
+  const { timeRange, coreStones, tags, sort } = filters
 
-  const handleSearch = useCallback(() => {
-    fetchStones(filters, 0)
-  }, [filters, fetchStones])
+  // 筛选选项只需在用户就绪后加载一次（这两个函数随 userId 稳定）
+  useEffect(() => {
+    void getCoreStones().then(setCoreStoneList)
+    void getAllTags().then(setTagList)
+  }, [getCoreStones, getAllTags])
+
+  // 查询条件变化时重新拉第一页
+  useEffect(() => {
+    void fetchStones({ search: appliedSearch, timeRange, coreStones, tags, sort }, 0)
+  }, [appliedSearch, timeRange, coreStones, tags, sort, fetchStones])
+
+  const handleSearch = () => {
+    if (filters.search === appliedSearch) {
+      // 关键词没变也要能手动刷新
+      void fetchStones({ search: appliedSearch, timeRange, coreStones, tags, sort }, 0)
+      return
+    }
+    setAppliedSearch(filters.search)
+  }
 
   const loadMore = () => {
-    fetchStones(filters, page + 1)
+    void fetchStones({ search: appliedSearch, timeRange, coreStones, tags, sort }, page + 1)
   }
 
   const toggleCoreStone = (name: string) => {
@@ -56,10 +69,7 @@ export default function Stones() {
     }))
   }
 
-  // 过滤条件变化时重新搜索
-  useEffect(() => {
-    if (user?.id) fetchStones(filters, 0)
-  }, [filters.timeRange, filters.coreStones, filters.tags, filters.sort])
+  // 过滤条件变化时重新搜索已在上面的「查询条件变化」effect 中处理
 
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr)

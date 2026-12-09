@@ -29,7 +29,7 @@ export default function StoneDetailPage() {
 
   useEffect(() => {
     if (!id) return
-    getStone(id).then((s) => {
+    void getStone(id).then((s) => {
       if (s) {
         setStone(s)
         setEditData({
@@ -46,7 +46,7 @@ export default function StoneDetailPage() {
         })
       }
     })
-  }, [id])
+  }, [id, getStone])
 
   const toggleLayer = (key: string) => {
     setExpandedLayers((prev) => {

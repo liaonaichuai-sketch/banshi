@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useStones } from '../hooks/useStones'
 import { useCategories } from '../hooks/useCategories'
+import { supabase } from '../lib/supabase'
 import { filterKeywordsByType, keywordFontSize, keywordOpacity, type KeywordType } from '../utils/keywords'
 import type { RiverbedData, ExportFormat, ExportScope, StoneRanking } from '../types'
 
@@ -16,7 +17,8 @@ export default function Riverbed() {
   // --- 通用状态 ---
   const [period, setPeriod] = useState<'month' | 'quarter' | 'year' | 'all'>('all')
   const [data, setData] = useState<RiverbedData | null>(null)
-  const [loading, setLoading] = useState(false)
+  // 首屏即加载态；后续切换时间范围时在事件里重新置为加载态
+  const [loading, setLoading] = useState(true)
   const [viewMode, setViewMode] = useState<ViewMode>('rankings')
   const navigate = useNavigate()
 
@@ -42,24 +44,38 @@ export default function Riverbed() {
   // --- 数据加载 ---
   const loadData = useCallback(async () => {
     if (!user?.id) return
-    setLoading(true)
     const [d] = await Promise.all([
       getRiverbedData(period),
       fetchCategories(),
     ])
     setData(d)
     setLoading(false)
-  }, [period, user?.id])
+  }, [period, user?.id, getRiverbedData, fetchCategories])
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    let alive = true
+    const run = async () => {
+      // 鉴权还没就绪时不拉数据，避免闪一下「河床还空着」
+      if (!user?.id) return
+      const [d] = await Promise.all([
+        getRiverbedData(period),
+        fetchCategories(),
+      ])
+      if (!alive) return
+      setData(d)
+      setLoading(false)
+    }
+    void run()
+    return () => {
+      alive = false
+    }
+    // 只在时间范围 / 用户变化时重新拉取
+  }, [period, user?.id, getRiverbedData, fetchCategories])
 
   // ============ 导出 ============
   const handleExport = async (format: ExportFormat, scope: ExportScope) => {
     try {
       setExporting(true)
-      const { supabase } = await import('../lib/supabase')
       let exportData: unknown[] = []
       if (scope === 'all' || scope === 'stones') {
         const { data: stones } = await supabase.from('stones').select('*').eq('user_id', user?.id)
@@ -190,7 +206,11 @@ export default function Riverbed() {
         {(['month', 'quarter', 'year', 'all'] as const).map((p) => (
           <button
             key={p}
-            onClick={() => setPeriod(p)}
+            onClick={() => {
+              if (p === period) return
+              setLoading(true)
+              setPeriod(p)
+            }}
             className="btn btn-sm"
             style={{
               background: period === p ? 'var(--color-accent)' : 'var(--color-surface)',

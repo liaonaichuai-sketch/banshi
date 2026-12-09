@@ -4,19 +4,16 @@ import type { StoneCategory, StoneCategoryCreate, StoneCategoryUpdate } from '..
 
 export function useCategories(userId: string | undefined) {
   const [categories, setCategories] = useState<StoneCategory[]>([])
-  const [loading, setLoading] = useState(false)
 
   // ============ 分类 CRUD ============
   const fetchCategories = useCallback(async () => {
     if (!userId) return []
-    setLoading(true)
     const { data } = await supabase
       .from('stone_categories')
       .select('*')
       .eq('user_id', userId)
       .order('sort_order', { ascending: true })
     setCategories((data ?? []) as StoneCategory[])
-    setLoading(false)
     return (data ?? []) as StoneCategory[]
   }, [userId])
 
@@ -96,7 +93,7 @@ export function useCategories(userId: string | undefined) {
   }
 
   return {
-    categories, loading,
+    categories,
     fetchCategories, createCategory, updateCategory, deleteCategory,
     reorderCategories,
     mergeStones, setStoneCategory,

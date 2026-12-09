@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { supabase } from '../lib/supabase'
 import { getApiKey, setApiKey, removeApiKey } from '../utils/aiClassifier'
 import type { ExportFormat, ExportScope } from '../types'
 
@@ -9,13 +10,9 @@ export default function Settings() {
   const navigate = useNavigate()
   const [exporting, setExporting] = useState(false)
   const [exportMsg, setExportMsg] = useState('')
-  const [aiKey, setAiKey] = useState('')
+  // 惰性初始化直接读本地密钥，省掉一次「挂载后再 setState」的多余渲染
+  const [aiKey, setAiKey] = useState(() => getApiKey() ?? '')
   const [aiKeySaved, setAiKeySaved] = useState(false)
-
-  useEffect(() => {
-    const saved = getApiKey()
-    if (saved) setAiKey(saved)
-  }, [])
 
   const handleSaveAiKey = () => {
     if (aiKey.trim()) {
@@ -31,7 +28,6 @@ export default function Settings() {
     try {
       setExporting(true)
       setExportMsg('')
-      const { supabase } = await import('../lib/supabase')
       let exportData: unknown[] = []
 
       if (scope === 'all' || scope === 'stones') {
@@ -86,7 +82,7 @@ export default function Settings() {
       a.click()
       URL.revokeObjectURL(url)
       setExportMsg(`已导出为 ${filename}`)
-    } catch (e) {
+    } catch {
       setExportMsg('导出失败')
     } finally {
       setExporting(false)
