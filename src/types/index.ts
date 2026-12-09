@@ -81,6 +81,25 @@ export interface Chapter {
 export type ChapterCreate = Omit<Chapter, 'id' | 'user_id' | 'book_id' | 'created_at' | 'updated_at'>
 export type ChapterUpdate = Partial<ChapterCreate>
 
+/** 书籍列表用：附带章节数量，避免每张卡片单独查询 */
+export interface BookWithCount extends Book {
+  chapter_count: number
+}
+
+/**
+ * 阅读进度。
+ * 若 Supabase 尚未执行 004 迁移，读取失败时自动降级到 localStorage。
+ */
+export interface ReadingProgress {
+  id?: string
+  user_id?: string
+  book_id: string
+  chapter_id: string | null
+  /** 0 ~ 1 的滚动比例 */
+  scroll_ratio: number
+  updated_at: string
+}
+
 // ============ 河床统计 ============
 export interface StoneRanking {
   core_stone: string

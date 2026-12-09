@@ -1,47 +1,46 @@
 import { useLocation, useNavigate } from 'react-router-dom'
+import type { ComponentType } from 'react'
+import type { IconProps } from '../ui/icons'
+import { IconBook, IconChart, IconHome, IconLayers, IconPlusCircle } from '../ui/icons'
 
-const NAV_ITEMS = [
-  { path: '/', label: '首页', icon: '🏠' },
-  { path: '/new', label: '捞石头', icon: '⛏️' },
-  { path: '/stones', label: '石头', icon: '🪨' },
-  { path: '/riverbed', label: '河床', icon: '📊' },
-  { path: '/books', label: '写书', icon: '📚' },
+interface NavItem {
+  path: string
+  label: string
+  Icon: ComponentType<IconProps>
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { path: '/', label: '首页', Icon: IconHome },
+  { path: '/new', label: '捞石头', Icon: IconPlusCircle },
+  { path: '/stones', label: '石头', Icon: IconLayers },
+  { path: '/riverbed', label: '河床', Icon: IconChart },
+  { path: '/books', label: '写书', Icon: IconBook },
 ]
 
 export default function BottomNav() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  // 捞石头流程中隐藏底部导航（沉浸式体验）
-  if (location.pathname === '/new') return null
+  // 沉浸式场景隐藏底部导航：捞石头流程、阅读页
+  const immersive = location.pathname === '/new' || location.pathname.includes('/read/')
+  if (immersive) return null
 
   return (
-    <nav
-      className="fixed bottom-0 left-0 right-0 z-50 border-t flex justify-around items-center"
-      style={{
-        background: 'var(--color-surface)',
-        borderColor: 'var(--color-border)',
-        height: 64,
-        paddingBottom: 'env(safe-area-inset-bottom, 0)',
-      }}
-    >
+    <nav className="bottom-nav" aria-label="主导航">
       {NAV_ITEMS.map((item) => {
-        const isActive =
-          item.path === '/'
-            ? location.pathname === '/'
-            : location.pathname.startsWith(item.path)
+        const active =
+          item.path === '/' ? location.pathname === '/' : location.pathname.startsWith(item.path)
 
         return (
           <button
             key={item.path}
+            type="button"
             onClick={() => navigate(item.path)}
-            className="flex flex-col items-center justify-center gap-0.5 w-16 py-1 transition-colors"
-            style={{
-              color: isActive ? 'var(--color-text)' : 'var(--color-text-muted)',
-            }}
+            className={`bottom-nav-item ${active ? 'is-active' : ''}`}
+            aria-current={active ? 'page' : undefined}
           >
-            <span className="text-xl">{item.icon}</span>
-            <span className="text-xs">{item.label}</span>
+            <item.Icon size={20} />
+            <span>{item.label}</span>
           </button>
         )
       })}

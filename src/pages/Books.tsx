@@ -1,181 +1,199 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useBooks } from '../hooks/useBooks'
-import type { BookCreate } from '../types'
+import type { BookWithCount } from '../types'
+import { useToast } from '../components/ui/toastContext'
+import Modal from '../components/ui/Modal'
+import ConfirmDialog from '../components/ui/ConfirmDialog'
+import EmptyState from '../components/ui/EmptyState'
+import ActionMenu from '../components/ui/ActionMenu'
+import { IconBook, IconSearch } from '../components/ui/icons'
+import { formatDate } from '../utils/text'
 
+/**
+ * 书单页。
+ * 相比原来：新建书只需要一个书名（序言/标签进书里再补），
+ * 支持搜索，删除收进「⋯」菜单，避免每张卡片常驻删除按钮造成误触。
+ */
 export default function Books() {
   const { user } = useAuth()
-  const { books, loading, fetchBooks, createBook, deleteBook } = useBooks(user?.id)
+  const toast = useToast()
   const navigate = useNavigate()
+  const { books, loading, fetchBooks, createBook, deleteBook } = useBooks(user?.id)
 
+  const [query, setQuery] = useState('')
   const [showNew, setShowNew] = useState(false)
-  const [newForm, setNewForm] = useState<BookCreate>({ title: '', preface: '', tags: [] })
-  const [showDeleteId, setShowDeleteId] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+  const [newTitle, setNewTitle] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<BookWithCount | null>(null)
 
   useEffect(() => {
-    if (user?.id) fetchBooks()
-  }, [user?.id, fetchBooks])
+    if (!user?.id) return
+    void (async () => {
+      try {
+        await fetchBooks()
+      } catch {
+        toast.error('书籍列表加载失败')
+      }
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
+
+  const filtered = useMemo(() => {
+    const keyword = query.trim().toLowerCase()
+    if (!keyword) return books
+    return books.filter(
+      (book) =>
+        book.title.toLowerCase().includes(keyword) ||
+        book.preface.toLowerCase().includes(keyword) ||
+        book.tags.some((tag) => tag.toLowerCase().includes(keyword)),
+    )
+  }, [books, query])
 
   const handleCreate = async () => {
-    if (!newForm.title.trim()) return
-    setSaving(true)
-    const created = await createBook(newForm)
-    if (created) {
+    const title = newTitle.trim()
+    if (!title || creating) return
+    setCreating(true)
+    try {
+      const created = await createBook({ title, preface: '', tags: [] })
+      if (!created) return
       setShowNew(false)
-      setNewForm({ title: '', preface: '', tags: [] })
+      setNewTitle('')
+      toast.success('书已创建，开始写第一章吧')
       navigate(`/books/${created.id}`)
+    } catch {
+      toast.error('创建失败，请重试')
+    } finally {
+      setCreating(false)
     }
-    setSaving(false)
   }
 
-  const formatDate = (dateStr: string) => {
-    const d = new Date(dateStr)
-    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
+  const handleDelete = async () => {
+    const target = pendingDelete
+    if (!target) return
+    setPendingDelete(null)
+    try {
+      await deleteBook(target.id)
+      toast.success('已删除')
+    } catch {
+      toast.error('删除失败，请重试')
+    }
   }
 
   return (
     <div className="page-container py-6">
-      <div className="flex items-center justify-between mb-6">
+      <div className="page-head">
         <h1 className="text-2xl font-semibold">我的书</h1>
-        <button onClick={() => setShowNew(true)} className="btn btn-primary btn-sm">
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowNew(true)}>
           + 写新书
         </button>
       </div>
 
-      {/* 新建书弹窗 */}
-      {showNew && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowNew(false)} />
-          <div className="relative rounded-xl p-6 w-full max-w-md shadow-lg" style={{ background: 'var(--color-surface)' }}>
-            <h3 className="text-lg font-semibold mb-4">开始写一本书</h3>
-            <div className="space-y-3">
-              <div>
-                <label className="text-sm font-medium mb-1 block">书名 *</label>
-                <input
-                  value={newForm.title}
-                  onChange={(e) => setNewForm((prev) => ({ ...prev, title: e.target.value }))}
-                  placeholder="给你的书起个名字..."
-                  autoFocus
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium mb-1 block">序言</label>
-                <textarea
-                  value={newForm.preface}
-                  onChange={(e) => setNewForm((prev) => ({ ...prev, preface: e.target.value }))}
-                  placeholder="为什么写这本书？想记录什么？"
-                  style={{ minHeight: 100 }}
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium mb-1 block">标签（逗号分隔）</label>
-                <input
-                  value={newForm.tags.join(', ')}
-                  onChange={(e) =>
-                    setNewForm((prev) => ({
-                      ...prev,
-                      tags: e.target.value.split(',').map((t) => t.trim()).filter(Boolean),
-                    }))
-                  }
-                  placeholder="思考, 生活"
-                />
-              </div>
-            </div>
-            <div className="flex gap-3 justify-end mt-4">
-              <button className="btn btn-secondary btn-sm" onClick={() => setShowNew(false)}>取消</button>
-              <button className="btn btn-primary btn-sm" onClick={handleCreate} disabled={saving || !newForm.title.trim()}>
-                {saving ? '创建中...' : '创建'}
-              </button>
-            </div>
-          </div>
+      {books.length > 0 && (
+        <div className="search-field">
+          <IconSearch size={16} />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="搜索书名、序言或标签"
+            aria-label="搜索书籍"
+          />
         </div>
       )}
 
-      {/* 书籍列表 */}
-      {loading ? (
-        <p className="text-center py-12" style={{ color: 'var(--color-text-muted)' }}>加载中...</p>
+      {loading && books.length === 0 ? (
+        <p className="text-center py-12" style={{ color: 'var(--color-text-muted)' }}>
+          加载中…
+        </p>
       ) : books.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-4xl mb-4">📚</p>
-          <p style={{ color: 'var(--color-text-secondary)' }}>还没有书，开始写第一本吧</p>
-          <button onClick={() => setShowNew(true)} className="btn btn-primary mt-4">
-            + 写新书
-          </button>
-        </div>
+        <EmptyState
+          icon={<IconBook size={30} />}
+          title="还没有书"
+          hint="先起个名字，内容可以慢慢写。"
+          action={
+            <button type="button" className="btn btn-primary" onClick={() => setShowNew(true)}>
+              写第一本书
+            </button>
+          }
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState title="没有匹配的书" hint="换个关键词试试。" />
       ) : (
-        <div className="space-y-2">
-          {books.map((book) => (
-            <div key={book.id} className="card relative">
+        <div className="book-list">
+          {filtered.map((book) => (
+            <article key={book.id} className="book-card">
               <button
+                type="button"
+                className="book-card-open"
                 onClick={() => navigate(`/books/${book.id}`)}
-                className="w-full text-left"
               >
-                <h3 className="font-semibold text-lg mb-1">{book.title}</h3>
-                {book.preface && (
-                  <p className="text-sm line-clamp-2 mb-2" style={{ color: 'var(--color-text-secondary)' }}>
-                    {book.preface.slice(0, 100)}
-                  </p>
-                )}
-                <div className="flex items-center gap-2">
-                  <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                    {formatDate(book.created_at)}
-                  </span>
-                  {book.tags.length > 0 && (
-                    <div className="flex gap-1">
-                      {book.tags.map((t) => (
-                        <span
-                          key={t}
-                          className="px-1.5 py-0.5 rounded text-xs"
-                          style={{ background: 'var(--color-border)', color: 'var(--color-text-secondary)' }}
-                        >
-                          #{t}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                <h2 className="book-card-title">{book.title}</h2>
+                {book.preface && <p className="book-card-preface">{book.preface}</p>}
+                <div className="book-card-meta">
+                  <span>{formatDate(book.created_at)}</span>
+                  <span>{book.chapter_count} 章</span>
+                  {book.tags.map((tag) => (
+                    <span key={tag} className="tag-chip">
+                      #{tag}
+                    </span>
+                  ))}
                 </div>
               </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setShowDeleteId(book.id)
-                }}
-                className="absolute top-3 right-3 text-xs underline"
-                style={{ color: 'var(--color-text-muted)' }}
-              >
-                删除
-              </button>
-            </div>
+              <ActionMenu
+                items={[
+                  { label: '打开', onSelect: () => navigate(`/books/${book.id}`) },
+                  { label: '删除', onSelect: () => setPendingDelete(book), danger: true },
+                ]}
+              />
+            </article>
           ))}
         </div>
       )}
 
-      {/* 删除确认 */}
-      {showDeleteId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowDeleteId(null)} />
-          <div className="relative rounded-xl p-6 w-full max-w-sm shadow-lg" style={{ background: 'var(--color-surface)' }}>
-            <h3 className="text-lg font-semibold mb-2">删除这本书</h3>
-            <p className="mb-6" style={{ color: 'var(--color-text-secondary)' }}>
-              书和所有章节都会被删除，无法恢复。
-            </p>
-            <div className="flex gap-3 justify-end">
-              <button className="btn btn-secondary btn-sm" onClick={() => setShowDeleteId(null)}>取消</button>
-              <button
-                className="btn btn-danger btn-sm"
-                onClick={async () => {
-                  await deleteBook(showDeleteId)
-                  setShowDeleteId(null)
-                }}
-              >
-                删除
-              </button>
-            </div>
-          </div>
+      <Modal open={showNew} onClose={() => setShowNew(false)}>
+        <h3 className="text-lg font-semibold mb-1">写一本新书</h3>
+        <p className="text-sm mb-4" style={{ color: 'var(--color-text-muted)' }}>
+          先想个名字就好，序言和标签之后可以随时补。
+        </p>
+        <input
+          value={newTitle}
+          onChange={(event) => setNewTitle(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') void handleCreate()
+          }}
+          placeholder="书名"
+          aria-label="书名"
+          autoFocus
+        />
+        <div className="flex gap-3 justify-end mt-5">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setShowNew(false)}
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => void handleCreate()}
+            disabled={creating || !newTitle.trim()}
+          >
+            {creating ? '创建中…' : '创建并开始写'}
+          </button>
         </div>
-      )}
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="删除这本书"
+        message={`「${pendingDelete?.title ?? ''}」和它的所有章节、图片都会被删除，无法恢复。`}
+        confirmText="删除"
+        danger
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   )
 }

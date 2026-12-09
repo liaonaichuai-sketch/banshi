@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useStones } from '../hooks/useStones'
 import { useQuickNotes } from '../hooks/useQuickNotes'
+import { IconSettings } from '../components/ui/icons'
 
 export default function Home() {
-  const { user, signOut } = useAuth()
+  const { user } = useAuth()
   const { total, fetchStones } = useStones(user?.id)
   const { notes, fetchNotes, createNote, deleteNote } = useQuickNotes(user?.id)
 
@@ -33,80 +34,58 @@ export default function Home() {
     navigate('/new')
   }
 
-  const unrevertedNotes = notes.filter((n) => !n.is_converted)
+  const unrevertedNotes = notes.filter((note) => !note.is_converted)
 
   return (
     <div className="page-container py-8">
-      {/* 顶部 */}
-      <div className="flex justify-between items-start mb-8">
+      <header className="home-head">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">搬石上山</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted)' }}>
-            {user?.nickname || user?.email?.split('@')[0]} ·{' '}
-            <button onClick={signOut} className="underline" style={{ color: 'var(--color-text-muted)' }}>
-              退出
-            </button>
+            {user?.nickname || user?.email?.split('@')[0]}
           </p>
         </div>
-      </div>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="设置"
+          onClick={() => navigate('/settings')}
+        >
+          <IconSettings size={20} />
+        </button>
+      </header>
 
-      {/* 石头计数 */}
-      <div className="card text-center py-10 mb-8">
-        <p className="text-sm mb-2" style={{ color: 'var(--color-text-secondary)' }}>
+      {/* 石头计数本身就是入口：点进历史记录，不再额外放一个「以前的石头」按钮 */}
+      <button
+        type="button"
+        className="card home-counter"
+        onClick={() => navigate('/stones')}
+        aria-label="查看以前的石头"
+      >
+        <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
           时至今日 我已经捞出
         </p>
-        <p className="text-6xl font-light tracking-tight mb-2">{total}</p>
+        <p className="home-counter-number">{total}</p>
         <p className="text-lg" style={{ color: 'var(--color-text-secondary)' }}>
           块石头
         </p>
-      </div>
+      </button>
 
-      {/* 四大入口 */}
-      <div className="space-y-3 mb-8">
-        <button
-          onClick={() => navigate('/new')}
-          className="btn btn-primary btn-block text-lg py-4"
-        >
-          ⛏️ 开始捞石头
-        </button>
-
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            onClick={() => navigate('/stones')}
-            className="btn btn-secondary py-4"
-          >
-            📜 以前的石头
-          </button>
-          <button
-            onClick={() => navigate('/riverbed')}
-            className="btn btn-secondary py-4"
-          >
-            📊 查看河床
-          </button>
-        </div>
-
-        <button
-          onClick={() => navigate('/books')}
-          className="btn btn-secondary btn-block py-4"
-        >
-          📚 写书
-        </button>
-
-        <button
-          onClick={() => navigate('/settings')}
-          className="btn btn-secondary btn-block py-3 text-sm"
-          style={{ border: 'none' }}
-        >
-          ⚙️ 设置
-        </button>
-      </div>
+      <button
+        type="button"
+        className="btn btn-primary btn-block home-cta"
+        onClick={() => navigate('/new')}
+      >
+        开始捞石头
+      </button>
 
       {/* 快速记录 */}
-      <div className="card">
+      <section className="card">
         <div className="flex items-center justify-between mb-3">
-          <h3 className="font-medium">快速记录</h3>
+          <h2 className="font-medium">快速记录</h2>
           <button
-            onClick={() => setShowQuickInput(!showQuickInput)}
+            type="button"
+            onClick={() => setShowQuickInput((value) => !value)}
             className="text-sm underline"
             style={{ color: 'var(--color-text-muted)' }}
           >
@@ -118,13 +97,18 @@ export default function Home() {
           <div className="mb-3">
             <textarea
               value={quickText}
-              onChange={(e) => setQuickText(e.target.value)}
+              onChange={(event) => setQuickText(event.target.value)}
               placeholder="此刻脑子里的一句话..."
               className="mb-2"
               style={{ minHeight: 80 }}
               autoFocus
             />
-            <button onClick={handleQuickSave} className="btn btn-primary btn-sm" disabled={!quickText.trim()}>
+            <button
+              type="button"
+              onClick={() => void handleQuickSave()}
+              className="btn btn-primary btn-sm"
+              disabled={!quickText.trim()}
+            >
               保存
             </button>
           </div>
@@ -144,13 +128,15 @@ export default function Home() {
                 <p className="text-sm mb-2">{note.content}</p>
                 <div className="flex gap-2">
                   <button
+                    type="button"
                     onClick={() => handleConvertNote(note.id)}
                     className="btn btn-primary btn-sm"
                   >
                     展开为完整石头
                   </button>
                   <button
-                    onClick={() => deleteNote(note.id)}
+                    type="button"
+                    onClick={() => void deleteNote(note.id)}
                     className="btn btn-secondary btn-sm"
                   >
                     删除
@@ -171,7 +157,7 @@ export default function Home() {
             记录一瞬间的念头，回头再慢慢捞
           </p>
         )}
-      </div>
+      </section>
     </div>
   )
 }
