@@ -135,9 +135,24 @@ export default function NewStone() {
       {/* 步骤内容 */}
       <div className="mb-8">
         <h2 className="text-xl font-semibold mb-2">{step.title}</h2>
-        <p className="mb-6" style={{ color: 'var(--color-text-secondary)' }}>
+        <p className="mb-4" style={{ color: 'var(--color-text-secondary)' }}>
           {step.hint}
         </p>
+
+        {/* 书里的例子，全部保留 */}
+        <div
+          className="mb-6 p-4 rounded-lg border"
+          style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}
+        >
+          <p className="text-xs mb-2" style={{ color: 'var(--color-text-muted)' }}>
+            比如：
+          </p>
+          <ul className="space-y-1 text-sm leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
+            {step.examples.map((example) => (
+              <li key={example}>“{example}”</li>
+            ))}
+          </ul>
+        </div>
 
         <textarea
           value={draft[step.key]}
@@ -229,8 +244,11 @@ export default function NewStone() {
               <span className="text-4xl">🪨</span>
             </div>
             <h3 className="text-lg font-semibold mb-2 text-center">石头捞出来了</h3>
-            <p className="text-sm mb-4 text-center" style={{ color: 'var(--color-text-secondary)' }}>
-              下次再碰到这块石头，你会怎么做？
+            <p className="text-sm mb-1 text-center" style={{ color: 'var(--color-text-secondary)' }}>
+              如果明天再遇到同样的事，我准备怎么选？
+            </p>
+            <p className="text-xs mb-4 text-center" style={{ color: 'var(--color-text-muted)' }}>
+              前六句是在看石头，第七句，才开始接近模拟人选。
             </p>
             <textarea
               value={nextTimeText}
